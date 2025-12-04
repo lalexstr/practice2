@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package cluster;
+
+option go_package = "microcluster/proto;proto";
+
+service AgentService {
+  rpc StartPayload (PayloadRequest) returns (PayloadResponse);
+  rpc StopPayload (PayloadRequest) returns (PayloadResponse);
+}
+
+message PayloadRequest {
+  string id = 1;
+  int32 workload = 2;
+}
+
+message PayloadResponse {
+  string status = 1;
+}
