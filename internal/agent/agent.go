@@ -4,7 +4,6 @@ import (
 	"sync"
 
 	"microservice/internal/payload"
-	pb "microservice/proto"
 )
 
 type Agent struct {
@@ -18,27 +17,27 @@ func NewAgent() *Agent {
 	}
 }
 
-func (a *Agent) StartPayload(req *pb.PayloadRequest) string {
+func (a *Agent) StartPayload(id string, workload int) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	if _, ok := a.services[req.Id]; ok {
+	if _, ok := a.services[id]; ok {
 		return "already running"
 	}
 
-	p := payload.New(req.Id, int(req.Workload))
+	p := payload.New(id, workload)
 	p.Start()
-	a.services[req.Id] = p
+	a.services[id] = p
 	return "started"
 }
 
-func (a *Agent) StopPayload(req *pb.PayloadRequest) string {
+func (a *Agent) StopPayload(id string) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	if p, ok := a.services[req.Id]; ok {
+	if p, ok := a.services[id]; ok {
 		p.Stop()
-		delete(a.services, req.Id)
+		delete(a.services, id)
 		return "stopped"
 	}
 	return "not found"

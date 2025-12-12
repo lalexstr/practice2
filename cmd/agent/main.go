@@ -2,68 +2,90 @@ package main
 
 import (
 	"context"
-    "fmt"
-    "log"
-    "net"
-    "sync"
+	"fmt"
+	"log"
+	"net"
+	"sync"
 
-	"microservice/internal/payload"
 	pb "microservice/proto"
 
-	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc"
 
-    "google.golang.org/grpc"
+	"microservice/internal/payload"
 )
 
-type server struct {
+type AgentServer struct {
 	pb.UnimplementedAgentServiceServer
 	mu       sync.Mutex
 	services map[string]*payload.Payload
 }
 
-func NewServer() *server {
-	return &server{services: make(map[string]*payload.Payload)}
+func NewAgentServer() *AgentServer {
+	return &AgentServer{
+		services: make(map[string]*payload.Payload),
+	}
 }
 
-func (s *server) StartPayload(ctx context.Context, req *pb.PayloadRequest) (*pb.PayloadResponse, error) {
+func (s *AgentServer) StartPayload(ctx context.Context, req *pb.PayloadRequest) (*pb.PayloadResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, ok := s.services[req.Id]; ok {
+	if _, exists := s.services[req.Id]; exists {
 		return &pb.PayloadResponse{Status: "already running"}, nil
 	}
 
 	p := payload.New(req.Id, int(req.Workload))
 	p.Start()
 	s.services[req.Id] = p
+
 	return &pb.PayloadResponse{Status: "started"}, nil
+
 }
 
-func (s *server) StopPayload(ctx context.Context, req *pb.PayloadRequest) (*pb.PayloadResponse, error) {
-    s.mu.Lock()
-    defer s.mu.Unlock()
+func (s *AgentServer) StopPayload(ctx context.Context, req *pb.PayloadRequest) (*pb.PayloadResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-    if p, ok := s.services[req.Id]; ok {
-        p.Stop()
-        delete(s.services, req.Id)
-        return &pb.PayloadResponse{Status: "stopped"}, nil
-    }
-    return &pb.PayloadResponse{Status: "not found"}, nil
+	if p, ok := s.services[req.Id]; ok {
+		p.Stop()
+		delete(s.services, req.Id)
+		return &pb.PayloadResponse{Status: "stopped"}, nil
+	}
+
+	return &pb.PayloadResponse{Status: "not found"}, nil
+
+}
+
+func (s *AgentServer) GetStatus(ctx context.Context, req *pb.Empty) (*pb.PayloadStatusResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	resp := &pb.PayloadStatusResponse{}
+	for id, p := range s.services {
+		state := p.ExportState()
+		resp.States = append(resp.States, &pb.PayloadState{
+			Id:       id,
+			Workload: int32(state.Workload),
+			Uptime:   state.Uptime,
+			Crashed:  state.Crashed,
+		})
+	}
+	return resp, nil
+
 }
 
 func main() {
-    lis, err := net.Listen("tcp", ":50051")
-    if err != nil {
-        log.Fatalf("failed to listen: %v", err)
-    }
+	lis, err := net.Listen("tcp", ":50051")
+	if err != nil {
+		log.Fatalf("listen error: %v", err)
+	}
 
-    s := grpc.NewServer()
-    pb.RegisterAgentServiceServer(s, NewServer())
+	server := grpc.NewServer()
+	pb.RegisterAgentServiceServer(server, NewAgentServer())
 
-	reflection.Register(s)
+	fmt.Println("Agent running on :50051")
+	if err := server.Serve(lis); err != nil {
+		log.Fatalf("serve error: %v", err)
+	}
 
-    fmt.Println("Agent running on :50051")
-    if err := s.Serve(lis); err != nil {
-        log.Fatalf("failed to serve: %v", err)
-    }
 }

@@ -7,6 +7,7 @@ type ReplicaStatus string
 const (
 	Running ReplicaStatus = "running"
 	Stopped ReplicaStatus = "stopped"
+	Crashed ReplicaStatus = "crashed"
 )
 
 type Replica struct {

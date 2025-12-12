@@ -2,11 +2,10 @@ package cluster
 
 import (
 	"encoding/json"
+	"microservice/internal/common"
 	"sort"
 	"sync"
 	"time"
-
-	"microservice/internal/common"
 )
 
 type Cluster struct {
@@ -19,24 +18,8 @@ type Cluster struct {
 
 func NewCluster() *Cluster {
 	return &Cluster{
-		replicas:        make(map[string]*common.Replica),
-		desiredReplicas: 0,
+		replicas: make(map[string]*common.Replica),
 	}
-}
-
-func (c *Cluster) Desired() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.desiredReplicas
-}
-
-func (c *Cluster) SetDesired(n int) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if n < 0 {
-		n = 0
-	}
-	c.desiredReplicas = n
 }
 
 func (c *Cluster) AddReplica(id, host string, workload int) {
@@ -86,8 +69,23 @@ func (c *Cluster) StatusJSON() ([]byte, error) {
 	}
 
 	s := status{
-		Desired:  c.Desired(),
+		Desired:  c.desiredReplicas,
 		Replicas: c.List(),
 	}
 	return json.MarshalIndent(s, "", "  ")
+}
+
+func (c *Cluster) SetDesired(n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if n < 0 {
+		n = 0
+	}
+	c.desiredReplicas = n
+}
+
+func (c *Cluster) Desired() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.desiredReplicas
 }

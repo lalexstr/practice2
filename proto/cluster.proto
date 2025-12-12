@@ -1,13 +1,18 @@
 syntax = "proto3";
 
-package cluster;
+package proto;
 
-option go_package = "microcluster/proto;proto";
+
+option go_package = "microservice/proto;proto"; 
 
 service AgentService {
-  rpc StartPayload (PayloadRequest) returns (PayloadResponse);
-  rpc StopPayload (PayloadRequest) returns (PayloadResponse);
+  rpc StartPayload(PayloadRequest) returns (PayloadResponse);
+  rpc StopPayload(PayloadRequest) returns (PayloadResponse);
+  rpc GetStatus(Empty) returns (PayloadStatusResponse);
+  rpc ListPayloads(Empty) returns (PayloadList);
 }
+
+message Empty {}
 
 message PayloadRequest {
   string id = 1;
@@ -16,4 +21,19 @@ message PayloadRequest {
 
 message PayloadResponse {
   string status = 1;
+}
+
+message PayloadState {
+  string id = 1;
+  int32 workload = 2;
+  string uptime = 3;
+  bool crashed = 4;
+}
+
+message PayloadStatusResponse {
+  repeated PayloadState states = 1;
+}
+
+message PayloadList {
+  repeated string ids = 1;
 }

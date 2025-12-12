@@ -21,6 +21,42 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Empty struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Empty) Reset() {
+	*x = Empty{}
+	mi := &file_proto_cluster_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Empty) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Empty) ProtoMessage() {}
+
+func (x *Empty) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_cluster_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Empty.ProtoReflect.Descriptor instead.
+func (*Empty) Descriptor() ([]byte, []int) {
+	return file_proto_cluster_proto_rawDescGZIP(), []int{0}
+}
+
 type PayloadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -31,7 +67,7 @@ type PayloadRequest struct {
 
 func (x *PayloadRequest) Reset() {
 	*x = PayloadRequest{}
-	mi := &file_proto_cluster_proto_msgTypes[0]
+	mi := &file_proto_cluster_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -43,7 +79,7 @@ func (x *PayloadRequest) String() string {
 func (*PayloadRequest) ProtoMessage() {}
 
 func (x *PayloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_cluster_proto_msgTypes[0]
+	mi := &file_proto_cluster_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -56,7 +92,7 @@ func (x *PayloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayloadRequest.ProtoReflect.Descriptor instead.
 func (*PayloadRequest) Descriptor() ([]byte, []int) {
-	return file_proto_cluster_proto_rawDescGZIP(), []int{0}
+	return file_proto_cluster_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *PayloadRequest) GetId() string {
@@ -82,7 +118,7 @@ type PayloadResponse struct {
 
 func (x *PayloadResponse) Reset() {
 	*x = PayloadResponse{}
-	mi := &file_proto_cluster_proto_msgTypes[1]
+	mi := &file_proto_cluster_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -94,7 +130,7 @@ func (x *PayloadResponse) String() string {
 func (*PayloadResponse) ProtoMessage() {}
 
 func (x *PayloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_cluster_proto_msgTypes[1]
+	mi := &file_proto_cluster_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -107,7 +143,7 @@ func (x *PayloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayloadResponse.ProtoReflect.Descriptor instead.
 func (*PayloadResponse) Descriptor() ([]byte, []int) {
-	return file_proto_cluster_proto_rawDescGZIP(), []int{1}
+	return file_proto_cluster_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *PayloadResponse) GetStatus() string {
@@ -117,19 +153,187 @@ func (x *PayloadResponse) GetStatus() string {
 	return ""
 }
 
+type PayloadState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Workload      int32                  `protobuf:"varint,2,opt,name=workload,proto3" json:"workload,omitempty"`
+	Uptime        string                 `protobuf:"bytes,3,opt,name=uptime,proto3" json:"uptime,omitempty"`
+	Crashed       bool                   `protobuf:"varint,4,opt,name=crashed,proto3" json:"crashed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayloadState) Reset() {
+	*x = PayloadState{}
+	mi := &file_proto_cluster_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayloadState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayloadState) ProtoMessage() {}
+
+func (x *PayloadState) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_cluster_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayloadState.ProtoReflect.Descriptor instead.
+func (*PayloadState) Descriptor() ([]byte, []int) {
+	return file_proto_cluster_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PayloadState) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PayloadState) GetWorkload() int32 {
+	if x != nil {
+		return x.Workload
+	}
+	return 0
+}
+
+func (x *PayloadState) GetUptime() string {
+	if x != nil {
+		return x.Uptime
+	}
+	return ""
+}
+
+func (x *PayloadState) GetCrashed() bool {
+	if x != nil {
+		return x.Crashed
+	}
+	return false
+}
+
+type PayloadStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	States        []*PayloadState        `protobuf:"bytes,1,rep,name=states,proto3" json:"states,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayloadStatusResponse) Reset() {
+	*x = PayloadStatusResponse{}
+	mi := &file_proto_cluster_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayloadStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayloadStatusResponse) ProtoMessage() {}
+
+func (x *PayloadStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_cluster_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayloadStatusResponse.ProtoReflect.Descriptor instead.
+func (*PayloadStatusResponse) Descriptor() ([]byte, []int) {
+	return file_proto_cluster_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PayloadStatusResponse) GetStates() []*PayloadState {
+	if x != nil {
+		return x.States
+	}
+	return nil
+}
+
+type PayloadList struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayloadList) Reset() {
+	*x = PayloadList{}
+	mi := &file_proto_cluster_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayloadList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayloadList) ProtoMessage() {}
+
+func (x *PayloadList) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_cluster_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayloadList.ProtoReflect.Descriptor instead.
+func (*PayloadList) Descriptor() ([]byte, []int) {
+	return file_proto_cluster_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PayloadList) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
 var File_proto_cluster_proto protoreflect.FileDescriptor
 
 const file_proto_cluster_proto_rawDesc = "" +
 	"\n" +
-	"\x13proto/cluster.proto\x12\acluster\"<\n" +
+	"\x13proto/cluster.proto\x12\x05proto\"\a\n" +
+	"\x05Empty\"<\n" +
 	"\x0ePayloadRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bworkload\x18\x02 \x01(\x05R\bworkload\")\n" +
 	"\x0fPayloadResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status2\x93\x01\n" +
-	"\fAgentService\x12A\n" +
-	"\fStartPayload\x12\x17.cluster.PayloadRequest\x1a\x18.cluster.PayloadResponse\x12@\n" +
-	"\vStopPayload\x12\x17.cluster.PayloadRequest\x1a\x18.cluster.PayloadResponseB\x1aZ\x18microcluster/proto;protob\x06proto3"
+	"\x06status\x18\x01 \x01(\tR\x06status\"l\n" +
+	"\fPayloadState\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bworkload\x18\x02 \x01(\x05R\bworkload\x12\x16\n" +
+	"\x06uptime\x18\x03 \x01(\tR\x06uptime\x12\x18\n" +
+	"\acrashed\x18\x04 \x01(\bR\acrashed\"D\n" +
+	"\x15PayloadStatusResponse\x12+\n" +
+	"\x06states\x18\x01 \x03(\v2\x13.proto.PayloadStateR\x06states\"\x1f\n" +
+	"\vPayloadList\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids2\xf6\x01\n" +
+	"\fAgentService\x12=\n" +
+	"\fStartPayload\x12\x15.proto.PayloadRequest\x1a\x16.proto.PayloadResponse\x12<\n" +
+	"\vStopPayload\x12\x15.proto.PayloadRequest\x1a\x16.proto.PayloadResponse\x127\n" +
+	"\tGetStatus\x12\f.proto.Empty\x1a\x1c.proto.PayloadStatusResponse\x120\n" +
+	"\fListPayloads\x12\f.proto.Empty\x1a\x12.proto.PayloadListB\x1aZ\x18microservice/proto;protob\x06proto3"
 
 var (
 	file_proto_cluster_proto_rawDescOnce sync.Once
@@ -143,21 +347,30 @@ func file_proto_cluster_proto_rawDescGZIP() []byte {
 	return file_proto_cluster_proto_rawDescData
 }
 
-var file_proto_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_proto_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_proto_cluster_proto_goTypes = []any{
-	(*PayloadRequest)(nil),  // 0: cluster.PayloadRequest
-	(*PayloadResponse)(nil), // 1: cluster.PayloadResponse
+	(*Empty)(nil),                 // 0: proto.Empty
+	(*PayloadRequest)(nil),        // 1: proto.PayloadRequest
+	(*PayloadResponse)(nil),       // 2: proto.PayloadResponse
+	(*PayloadState)(nil),          // 3: proto.PayloadState
+	(*PayloadStatusResponse)(nil), // 4: proto.PayloadStatusResponse
+	(*PayloadList)(nil),           // 5: proto.PayloadList
 }
 var file_proto_cluster_proto_depIdxs = []int32{
-	0, // 0: cluster.AgentService.StartPayload:input_type -> cluster.PayloadRequest
-	0, // 1: cluster.AgentService.StopPayload:input_type -> cluster.PayloadRequest
-	1, // 2: cluster.AgentService.StartPayload:output_type -> cluster.PayloadResponse
-	1, // 3: cluster.AgentService.StopPayload:output_type -> cluster.PayloadResponse
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	3, // 0: proto.PayloadStatusResponse.states:type_name -> proto.PayloadState
+	1, // 1: proto.AgentService.StartPayload:input_type -> proto.PayloadRequest
+	1, // 2: proto.AgentService.StopPayload:input_type -> proto.PayloadRequest
+	0, // 3: proto.AgentService.GetStatus:input_type -> proto.Empty
+	0, // 4: proto.AgentService.ListPayloads:input_type -> proto.Empty
+	2, // 5: proto.AgentService.StartPayload:output_type -> proto.PayloadResponse
+	2, // 6: proto.AgentService.StopPayload:output_type -> proto.PayloadResponse
+	4, // 7: proto.AgentService.GetStatus:output_type -> proto.PayloadStatusResponse
+	5, // 8: proto.AgentService.ListPayloads:output_type -> proto.PayloadList
+	5, // [5:9] is the sub-list for method output_type
+	1, // [1:5] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_proto_cluster_proto_init() }
@@ -171,7 +384,7 @@ func file_proto_cluster_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_cluster_proto_rawDesc), len(file_proto_cluster_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

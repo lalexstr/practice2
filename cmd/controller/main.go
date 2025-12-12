@@ -6,19 +6,19 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
-	"net"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
-	"microservice/internal/cluster"
-	"microservice/internal/common"
-	"microservice/internal/config"
 	pb "microservice/proto"
 
 	"google.golang.org/grpc"
+
+	"microservice/internal/cluster"
+	"microservice/internal/common"
 )
 
 type AgentNode struct {
@@ -29,8 +29,8 @@ type AgentNode struct {
 type Controller struct {
 	cluster *cluster.Cluster
 	nodes   []AgentNode
-
-	token string
+	token   string
+	mu      sync.Mutex
 
 	minReplicas int
 	maxReplicas int
@@ -39,29 +39,18 @@ type Controller struct {
 func NewController() *Controller {
 	nodesEnv := os.Getenv("AGENT_NODES")
 	if nodesEnv == "" {
-		// по умолчанию считаем, что есть один агент на localhost:50051
 		nodesEnv = "localhost:50051"
 	}
 
 	var nodes []AgentNode
-	for _, part := range strings.Split(nodesEnv, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		host, portStr, ok := strings.Cut(part, ":")
-		if !ok {
-			continue
-		}
-		port, err := strconv.Atoi(portStr)
-		if err != nil {
-			continue
-		}
+	for _, n := range strings.Split(nodesEnv, ",") {
+		host, portStr, _ := strings.Cut(n, ":")
+		port, _ := strconv.Atoi(portStr)
 		nodes = append(nodes, AgentNode{Host: host, Port: port})
 	}
 
-	minReplicas := 0
-	maxReplicas := 100
+	minReplicas := 1
+	maxReplicas := 10
 	if v := os.Getenv("MIN_REPLICAS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			minReplicas = n
@@ -80,40 +69,7 @@ func NewController() *Controller {
 		minReplicas: minReplicas,
 		maxReplicas: maxReplicas,
 	}
-}
 
-func (c *Controller) authorize(w http.ResponseWriter, r *http.Request) bool {
-	if c.token == "" {
-		return true
-	}
-	if r.Header.Get("X-Auth-Token") != c.token {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return false
-	}
-	return true
-}
-
-func (c *Controller) pickNode() AgentNode {
-	if len(c.nodes) == 0 {
-		return AgentNode{}
-	}
-
-	counts := make(map[string]int)
-	for _, r := range c.cluster.List() {
-		if r.Status == common.Running {
-			counts[r.Host]++
-		}
-	}
-
-	best := c.nodes[0]
-	bestCount := counts[best.Host]
-	for _, n := range c.nodes[1:] {
-		if counts[n.Host] < bestCount {
-			best = n
-			bestCount = counts[n.Host]
-		}
-	}
-	return best
 }
 
 func (c *Controller) addNodeHandler(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +77,8 @@ func (c *Controller) addNodeHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !c.authorize(w, r) {
+	if r.Header.Get("X-Auth-Token") != c.token {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	var req struct {
@@ -132,83 +89,86 @@ func (c *Controller) addNodeHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if req.Host == "" || req.Port == 0 {
-		http.Error(w, "host and port required", http.StatusBadRequest)
-		return
-	}
+
+	c.mu.Lock()
 	c.nodes = append(c.nodes, AgentNode{Host: req.Host, Port: req.Port})
+	c.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
+	fmt.Fprintln(w, "node added")
+
 }
 
 func (c *Controller) statusHandler(w http.ResponseWriter, r *http.Request) {
-	data, err := c.cluster.StatusJSON()
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	data, _ := c.cluster.StatusJSON()
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(data)
 }
 
 func (c *Controller) scaleHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !c.authorize(w, r) {
-		return
-	}
 	var req struct {
 		Replicas int `json:"replicas"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
+	json.NewDecoder(r.Body).Decode(&req)
+
 	if req.Replicas < 0 {
-		http.Error(w, "replicas must be >= 0", http.StatusBadRequest)
-		return
+		req.Replicas = 0
+	}
+	if req.Replicas < c.minReplicas {
+		req.Replicas = c.minReplicas
+	}
+	if req.Replicas > c.maxReplicas {
+		req.Replicas = c.maxReplicas
 	}
 
-	current := len(c.cluster.List())
 	c.cluster.SetDesired(req.Replicas)
-
-	if req.Replicas > current {
-		// нужно поднять дополнительные реплики
-		toAdd := req.Replicas - current
-		for i := 0; i < toAdd; i++ {
-			if err := c.startOneReplica(); err != nil {
-				log.Printf("failed to start replica: %v", err)
-			}
-		}
-	} else if req.Replicas < current {
-		// нужно остановить лишние реплики
-		toStop := current - req.Replicas
-		reps := c.cluster.List()
-		for i := 0; i < toStop && i < len(reps); i++ {
-			if err := c.stopReplica(reps[i]); err != nil {
-				log.Printf("failed to stop replica: %v", err)
-			}
-		}
-	}
-
 	w.WriteHeader(http.StatusNoContent)
+
 }
 
-func (c *Controller) startOneReplica() error {
-	node := c.pickNode()
-	if node.Host == "" {
-		return fmt.Errorf("no available nodes")
+func (c *Controller) pickNode() AgentNode {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	loads := make(map[string]int)
+	for _, r := range c.cluster.List() {
+		if r.Status == common.Running {
+			loads[r.Host] += r.Workload
+		}
 	}
 
-	id := fmt.Sprintf("replica-%d", rand.Int63())
+	minLoad := int(^uint(0) >> 1)
+	var candidates []AgentNode
+	for _, n := range c.nodes {
+		l := loads[n.Host]
+		if l < minLoad {
+			minLoad = l
+			candidates = []AgentNode{n}
+		} else if l == minLoad {
+			candidates = append(candidates, n)
+		}
+	}
+
+	if len(candidates) == 0 {
+		return AgentNode{}
+	}
+
+	return candidates[rand.Intn(len(candidates))]
+}
+
+func (c *Controller) startOneReplica() {
+	node := c.pickNode()
+	if node.Host == "" {
+		log.Println("no available nodes")
+		return
+	}
+
+	id := fmt.Sprintf("payload-%d", rand.Int63())
 	addr := fmt.Sprintf("%s:%d", node.Host, node.Port)
 
 	conn, err := grpc.Dial(addr, grpc.WithInsecure())
 	if err != nil {
-		// если агент недоступен, считаем что нода упала
 		log.Printf("agent %s unreachable: %v", addr, err)
-		return err
+		return
 	}
 	defer conn.Close()
 
@@ -216,32 +176,27 @@ func (c *Controller) startOneReplica() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	cfg, err := config.LoadPayloadConfig(ctx, id)
-	if err != nil {
-		log.Printf("failed to load payload config for %s: %v, using defaults", id, err)
-	}
-	workload := int32(cfg.Workload)
+	workload := int32(50 + rand.Int31n(50))
 	_, err = client.StartPayload(ctx, &pb.PayloadRequest{
 		Id:       id,
 		Workload: workload,
 	})
 	if err != nil {
-		log.Printf("StartPayload on %s failed: %v", addr, err)
-		return err
+		log.Printf("failed to start payload on %s: %v", addr, err)
+		return
 	}
 
 	c.cluster.AddReplica(id, addr, int(workload))
-	return nil
+
 }
 
-func (c *Controller) stopReplica(r *common.Replica) error {
+func (c *Controller) stopReplica(r *common.Replica) {
 	conn, err := grpc.Dial(r.Host, grpc.WithInsecure())
 	if err != nil {
-		log.Printf("agent %s unreachable when stopping: %v", r.Host, err)
-		// считаем ноду упавшей, пометим реплику как stopped и удалим
+		log.Printf("agent %s unreachable: %v", r.Host, err)
 		c.cluster.SetStatus(r.ID, common.Stopped)
 		c.cluster.RemoveReplica(r.ID)
-		return err
+		return
 	}
 	defer conn.Close()
 
@@ -249,15 +204,13 @@ func (c *Controller) stopReplica(r *common.Replica) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	_, err = client.StopPayload(ctx, &pb.PayloadRequest{
-		Id: r.ID,
-	})
+	_, err = client.StopPayload(ctx, &pb.PayloadRequest{Id: r.ID})
 	if err != nil {
-		log.Printf("StopPayload on %s failed: %v", r.Host, err)
+		log.Printf("failed to stop payload on %s: %v", r.Host, err)
 	}
 	c.cluster.SetStatus(r.ID, common.Stopped)
 	c.cluster.RemoveReplica(r.ID)
-	return err
+
 }
 
 func (c *Controller) monitorLoop() {
@@ -268,11 +221,12 @@ func (c *Controller) monitorLoop() {
 		desired := c.cluster.Desired()
 		reps := c.cluster.List()
 
+		running := 0
 		for _, r := range reps {
 			if r.Status != common.Running {
 				continue
 			}
-			start := time.Now()
+
 			conn, err := grpc.Dial(r.Host, grpc.WithInsecure(), grpc.WithBlock(), grpc.WithTimeout(3*time.Second))
 			if err != nil {
 				log.Printf("agent %s unreachable in monitor: %v", r.Host, err)
@@ -280,52 +234,41 @@ func (c *Controller) monitorLoop() {
 				c.cluster.RemoveReplica(r.ID)
 				continue
 			}
-			latency := time.Since(start)
-			conn.Close()
-			log.Printf("healthcheck %s latency=%s", r.Host, latency)
-		}
 
-		var sumWorkload int
-		var running int
-		for _, r := range reps {
-			if r.Status == common.Running {
-				sumWorkload += r.Workload
+			client := pb.NewAgentServiceClient(conn)
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			statusResp, err := client.GetStatus(ctx, &pb.Empty{})
+			cancel()
+			conn.Close()
+
+			if err != nil {
+				log.Printf("failed to get status from %s: %v", r.Host, err)
+				c.cluster.SetStatus(r.ID, common.Stopped)
+				c.cluster.RemoveReplica(r.ID)
+				continue
+			}
+
+			found := false
+			for _, state := range statusResp.States {
+				if state.Id == r.ID && state.Crashed {
+					found = true
+					break
+				}
+			}
+
+			if found {
+				c.cluster.SetStatus(r.ID, common.Stopped)
+				c.cluster.RemoveReplica(r.ID)
+				log.Printf("replica %s crashed, will restart", r.ID)
+				c.startOneReplica()
+			} else {
 				running++
 			}
 		}
-		avgWorkload := 0
-		if running > 0 {
-			avgWorkload = sumWorkload / running
-		}
 
-		upThreshold := 70
-		downThreshold := 30
-
-		if avgWorkload > upThreshold && desired < c.maxReplicas {
-			desired++
-			c.cluster.SetDesired(desired)
-			log.Printf("auto-scale: increasing desired replicas to %d (avg workload=%d)", desired, avgWorkload)
-		}
-		if avgWorkload < downThreshold && desired > c.minReplicas {
-			desired--
-			c.cluster.SetDesired(desired)
-			log.Printf("auto-scale: decreasing desired replicas to %d (avg workload=%d)", desired, avgWorkload)
-		}
-
-		current := len(c.cluster.List())
-		if current < desired {
-			for i := 0; i < desired-current; i++ {
-				if err := c.startOneReplica(); err != nil {
-					log.Printf("auto-scale up failed: %v", err)
-				}
-			}
-		} else if current > desired {
-			toStop := current - desired
-			reps = c.cluster.List()
-			for i := 0; i < toStop && i < len(reps); i++ {
-				if err := c.stopReplica(reps[i]); err != nil {
-					log.Printf("auto-scale down failed: %v", err)
-				}
+		if running < desired {
+			for i := 0; i < desired-running; i++ {
+				c.startOneReplica()
 			}
 		}
 	}
@@ -333,10 +276,8 @@ func (c *Controller) monitorLoop() {
 
 func main() {
 	rand.Seed(time.Now().UnixNano())
-
 	ctrl := NewController()
 
-	// HTTP API контроллера
 	http.HandleFunc("/status", ctrl.statusHandler)
 	http.HandleFunc("/scale", ctrl.scaleHandler)
 	http.HandleFunc("/add-node", ctrl.addNodeHandler)
@@ -348,9 +289,8 @@ func main() {
 
 	go ctrl.monitorLoop()
 
-	addr := net.JoinHostPort("0.0.0.0", port)
-	log.Printf("Controller listening on %s", addr)
-	if err := http.ListenAndServe(addr, nil); err != nil {
-		log.Fatalf("controller failed: %v", err)
-	}
+	addr := fmt.Sprintf("0.0.0.0:%s", port)
+	log.Printf("Controller running on %s", addr)
+	http.ListenAndServe(addr, nil)
+
 }
